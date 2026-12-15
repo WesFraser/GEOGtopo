@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b4f4a">
+<title>GEOGtopo</title>
+<meta name="claude:search" content="A field app for topographic surveying: set up a project with known base points in any common coordinate format, then record survey points from GPS coordinates plus compass headings and clinometer angles to the bases, and get point heights with error estimates. Sessions are numbered per day and saved as CSV or JSON files. Like a surveyor's field book or level book on a phone.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#101716);--card:light-dark(#fff,#18221f);--ink:light-dark(#17201e,#eef3f1);--mut:light-dark(#5b6764,#a2b1ad);--pri:#0b4f4a;--pri2:light-dark(#0b4f4a,#5fc4b5);--line:light-dark(#d9d4c7,#2c3a36);--warn:light-dark(#b34700,#ffad66);--err:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--pri);color:#fff;padding:calc(14px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 16px max(16px,env(safe-area-inset-left))}
+header h1{margin:4px 0 2px;font-size:28px;line-height:1.1;font-weight:700;letter-spacing:-.01em}
+header h1.pid{font-size:19px;font-family:ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+header p{margin:0;opacity:.85;font-size:15px}
+main{max-width:720px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
+h2{font-size:19px;margin:26px 0 8px;color:var(--pri2)}
+h3{font-size:17px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+label{display:block;font-size:14px;color:var(--mut);margin:0 0 10px}
+input,select,textarea{display:block;width:100%;margin-top:4px;font:inherit;font-size:17px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:46px}
+input:disabled,select:disabled{opacity:.6}
+textarea{resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--pri2);outline-offset:1px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.row3{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+@media(max-width:420px){.row3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.row3 label:first-child{grid-column:1/-1}}
+button{font:600 16px system-ui,sans-serif;min-height:46px;padding:0 16px;border-radius:8px;border:1px solid var(--pri2);background:transparent;color:var(--pri2);cursor:pointer}
+button.big{display:block;width:100%;background:var(--pri);border-color:var(--pri);color:#fff;font-size:18px;min-height:54px;margin:14px 0 6px}
+button.alt{background:transparent;color:var(--pri2);border-color:var(--pri2)}
+button.link{border:0;min-height:36px;padding:0 4px;text-decoration:underline;font-weight:500;font-size:15px}
+button.danger{color:var(--err);margin-top:30px}
+.back{border:0;color:#fff;padding:0;min-height:36px;font-weight:500;opacity:.9}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.btns.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.btns.two .big{margin:0;font-size:16px}
+.muted{color:var(--mut);font-size:15px}.center{text-align:center;margin-top:0}
+.err{color:var(--err);font-size:15px;margin:0 0 6px}
+.err:empty{display:none}
+.warn{color:var(--warn);font-weight:600}
+.conv{font-size:14px;color:var(--mut);margin:-4px 0 6px;overflow-wrap:anywhere}
+.res{display:grid;gap:2px;font-size:15px;border-top:1px dashed var(--line);padding-top:8px;margin-top:4px}
+.sum{display:grid;gap:2px;background:var(--pri);color:#fff;border-radius:10px;padding:14px;margin:14px 0}
+.sum b{font-size:30px;line-height:1.1}.sum em{color:#ffd7b0;font-style:normal;font-weight:600}.sum .muted{color:#d5ebe7}
+details{margin:6px 0}summary{cursor:pointer;color:var(--mut);font-size:15px;min-height:32px;padding:4px 0}
+details.tools{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin-top:22px}
+ul.cards,ul.sess{list-style:none;padding:0;margin:0}
+.card{display:grid;gap:2px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);color:var(--ink);padding:12px 14px;margin:8px 0;font-weight:400}
+.card b{font-size:18px;color:var(--pri2)}.card span{font-size:14px;color:var(--mut)}
+.sess li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
+.sess b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:18px}
+.chip{min-height:38px;padding:0 10px;font-family:ui-monospace,monospace}.chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.scroll{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:15px;background:var(--card)}
+.tbl td,.tbl th{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+.tbl td:first-child{white-space:nowrap}
+.filebtn{display:inline-flex;align-items:center;min-height:46px;padding:0 16px;border:1px solid var(--pri2);border-radius:8px;color:var(--pri2);font-weight:600;font-size:16px;margin:0;cursor:pointer}
+.filebtn input{display:none}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#17201e;color:#fff;padding:12px 16px;border-radius:8px;max-width:min(92vw,560px);font-size:15px;z-index:9;box-shadow:0 4px 20px #0004}
+#dlg{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:8;padding:20px}
+#dlg[hidden],#toast[hidden]{display:none}
+#dlg div{background:var(--card);border-radius:12px;padding:18px;max-width:420px;width:100%}
+#dlg p{margin:0 0 14px}
+#dlg .btns{justify-content:flex-end}
+#dlg .yes{background:var(--pri);color:#fff;border-color:var(--pri)}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 8px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div id="app"><header><h1>GEOGtopo</h1><p>Loading…</p></header></div>
+<div id="dlg" hidden role="dialog" aria-modal="true"><div><p></p><div class="btns"><button class="no">Cancel</button><button class="yes">Yes</button></div></div></div>
+<div id="toast" hidden role="status"></div>
+<script>
+/* GEOGtopo geodesy: coordinate formats, datum shifts, distances. Pure functions, no DOM. */
+const GEO = (() => {
+  const D = Math.PI / 180, AS = D / 3600;
+  const ELL = {
+    WGS84: { a: 6378137, f: 1 / 298.257223563 },
+    GRS80: { a: 6378137, f: 1 / 298.257222101 },
+    AIRY: { a: 6377563.396, f: 1 / 299.3249646 },
+    AIRYMOD: { a: 6377340.189, f: 1 / 299.3249646 },
+    INTL: { a: 6378388, f: 1 / 297 },
+  };
+  // Helmert parameters datum -> WGS84 (position-vector convention, rotations in arcsec, scale ppm)
+  const DATUM = {
+    WGS84: { ell: 'WGS84', h: null },
+    ETRS89: { ell: 'GRS80', h: null }, // treated as WGS84 (difference < 1 m, irrelevant for relative distances)
+    OSGB36: { ell: 'AIRY', h: [446.448, -125.157, 542.06, 0.15, 0.247, 0.842, -20.489] },
+    TM75: { ell: 'AIRYMOD', h: [482.5, -130.6, 564.6, -1.042, -0.214, -0.631, 8.15] },
+    ED50: { ell: 'INTL', h: [-131, -100.3, -163.4, -1.244, -0.02, -1.144, 9.39] },
+  };
+
+  function toCart(lat, lon, h, e) {
+    const a = e.a, e2 = e.f * (2 - e.f), s = Math.sin(lat * D), c = Math.cos(lat * D);
+    const N = a / Math.sqrt(1 - e2 * s * s);
+    return [(N + h) * c * Math.cos(lon * D), (N + h) * c * Math.sin(lon * D), (N * (1 - e2) + h) * s];
+  }
+  function fromCart(x, y, z, e) {
+    const a = e.a, e2 = e.f * (2 - e.f), b = a * (1 - e.f), ep2 = (a * a - b * b) / (b * b);
+    const p = Math.hypot(x, y), q = Math.atan2(z * a, p * b);
+    const lat = Math.atan2(z + ep2 * b * Math.sin(q) ** 3, p - e2 * a * Math.cos(q) ** 3);
+    const N = a / Math.sqrt(1 - e2 * Math.sin(lat) ** 2);
+    return { lat: lat / D, lon: Math.atan2(y, x) / D, h: p / Math.cos(lat) - N };
+  }
+  function helmert(p, t, inv) {
+    let [tx, ty, tz, rx, ry, rz, s] = t;
+    if (inv) { tx = -tx; ty = -ty; tz = -tz; rx = -rx; ry = -ry; rz = -rz; s = -s; }
+    rx *= AS; ry *= AS; rz *= AS; s = s * 1e-6;
+    const [x, y, z] = p;
+    return [tx + x * (1 + s) - y * rz + z * ry, ty + x * rz + y * (1 + s) - z * rx, tz - x * ry + y * rx + z * (1 + s)];
+  }
+  function toWGS(lat, lon, datum) {
+    const d = DATUM[datum]; if (!d.h) return { lat, lon };
+    const c = helmert(toCart(lat, lon, 0, ELL[d.ell]), d.h, false), r = fromCart(c[0], c[1], c[2], ELL.WGS84);
+    return { lat: r.lat, lon: r.lon };
+  }
+  function fromWGS(lat, lon, datum) {
+    const d = DATUM[datum]; if (!d.h) return { lat, lon };
+    // iterate the inverse so that toWGS(fromWGS(x)) == x to sub-mm
+    let g = (() => { const c = helmert(toCart(lat, lon, 0, ELL.WGS84), d.h, true), r = fromCart(c[0], c[1], c[2], ELL[d.ell]); return { lat: r.lat, lon: r.lon }; })();
+    for (let i = 0; i < 3; i++) { const w = toWGS(g.lat, g.lon, datum); g = { lat: g.lat + (lat - w.lat), lon: g.lon + (lon - w.lon) }; }
+    return g;
+  }
+
+  // ---- Transverse Mercator (Krüger series, 6th order; mm accuracy within a zone) ----
+  function tmSetup(e) {
+    if (e._tm) return e._tm;
+    const n = e.f / (2 - e.f), n2 = n * n, n3 = n2 * n, n4 = n3 * n, n5 = n4 * n, n6 = n5 * n;
+    const A = e.a / (1 + n) * (1 + n2 / 4 + n4 / 64 + n6 / 256);
+    const al = [0, n / 2 - 2 / 3 * n2 + 5 / 16 * n3 + 41 / 180 * n4 - 127 / 288 * n5 + 7891 / 37800 * n6,
+      13 / 48 * n2 - 3 / 5 * n3 + 557 / 1440 * n4 + 281 / 630 * n5 - 1983433 / 1935360 * n6,
+      61 / 240 * n3 - 103 / 140 * n4 + 15061 / 26880 * n5 + 167603 / 181440 * n6,
+      49561 / 161280 * n4 - 179 / 168 * n5 + 6601661 / 7257600 * n6,
+      34729 / 80640 * n5 - 3418889 / 1995840 * n6, 212378941 / 319334400 * n6];
+    const be = [0, n / 2 - 2 / 3 * n2 + 37 / 96 * n3 - 1 / 360 * n4 - 81 / 512 * n5 + 96199 / 604800 * n6,
+      1 / 48 * n2 + 1 / 15 * n3 - 437 / 1440 * n4 + 46 / 105 * n5 - 1118711 / 3870720 * n6,
+      17 / 480 * n3 - 37 / 840 * n4 - 209 / 4480 * n5 + 5569 / 90720 * n6,
+      4397 / 161280 * n4 - 11 / 504 * n5 - 830251 / 7257600 * n6,
+      4583 / 161280 * n5 - 108847 / 3991680 * n6, 20648693 / 638668800 * n6];
+    return (e._tm = { A, al, be, ecc: Math.sqrt(e.f * (2 - e.f)) });
+  }
+  function tmRaw(lat, dlon, e) {
+    const { A, al, ecc } = tmSetup(e), t = Math.tan(lat * D), l = dlon * D;
+    const s = Math.sinh(ecc * Math.atanh(ecc * t / Math.sqrt(1 + t * t)));
+    const tp = t * Math.sqrt(1 + s * s) - s * Math.sqrt(1 + t * t);
+    const xp = Math.atan2(tp, Math.cos(l)), ep = Math.asinh(Math.sin(l) / Math.sqrt(tp * tp + Math.cos(l) ** 2));
+    let xi = xp, eta = ep;
+    for (let j = 1; j <= 6; j++) { xi += al[j] * Math.sin(2 * j * xp) * Math.cosh(2 * j * ep); eta += al[j] * Math.cos(2 * j * xp) * Math.sinh(2 * j * ep); }
+    return { x: A * eta, y: A * xi };
+  }
+  function tmRawInv(x, y, e) {
+    const { A, be, ecc } = tmSetup(e), xi = y / A, eta = x / A;
+    let xp = xi, ep = eta;
+    for (let j = 1; j <= 6; j++) { xp -= be[j] * Math.sin(2 * j * xi) * Math.cosh(2 * j * eta); ep -= be[j] * Math.cos(2 * j * xi) * Math.sinh(2 * j * eta); }
+    const sh = Math.sinh(ep), sx = Math.sin(xp), cx = Math.cos(xp);
+    const tp = sx / Math.sqrt(sh * sh + cx * cx), e2 = ecc * ecc;
+    let ti = tp, dt;
+    let k = 0;
+    do {
+      const si = Math.sinh(ecc * Math.atanh(ecc * ti / Math.sqrt(1 + ti * ti)));
+      const tip = ti * Math.sqrt(1 + si * si) - si * Math.sqrt(1 + ti * ti);
+      dt = (tp - tip) / Math.sqrt(1 + tip * tip) * (1 + (1 - e2) * ti * ti) / ((1 - e2) * Math.sqrt(1 + ti * ti));
+      ti += dt;
+    } while (Math.abs(dt) > 1e-13 && ++k < 20);
+    return { lat: Math.atan(ti) / D, dlon: Math.atan2(sh, cx) / D };
+  }
+  function tmFwd(lat, lon, P) {
+    const e = ELL[P.ell], r = tmRaw(lat, lon - P.lon0, e), y0 = P.lat0 ? tmRaw(P.lat0, 0, e).y : 0;
+    return { E: P.FE + P.k0 * r.x, N: P.FN + P.k0 * (r.y - y0) };
+  }
+  function tmInv(E, N, P) {
+    const e = ELL[P.ell], y0 = P.lat0 ? tmRaw(P.lat0, 0, e).y : 0;
+    const r = tmRawInv((E - P.FE) / P.k0, (N - P.FN) / P.k0 + y0, e);
+    return { lat: r.lat, lon: P.lon0 + r.dlon };
+  }
+
+  // ---- Lambert Conformal Conic 2SP (Lambert-93) ----
+  const L93 = { ell: 'GRS80', lat1: 44, lat2: 49, lat0: 46.5, lon0: 3, FE: 700000, FN: 6600000 };
+  function lccC(P) {
+    const e = ELL[P.ell], ec = Math.sqrt(e.f * (2 - e.f));
+    const m = p => Math.cos(p * D) / Math.sqrt(1 - ec * ec * Math.sin(p * D) ** 2);
+    const t = p => Math.tan(Math.PI / 4 - p * D / 2) / ((1 - ec * Math.sin(p * D)) / (1 + ec * Math.sin(p * D))) ** (ec / 2);
+    const n = (Math.log(m(P.lat1)) - Math.log(m(P.lat2))) / (Math.log(t(P.lat1)) - Math.log(t(P.lat2)));
+    const F = m(P.lat1) / (n * t(P.lat1) ** n), r0 = e.a * F * t(P.lat0) ** n;
+    return { e, ec, t, n, F, r0 };
+  }
+  function lccFwd(lat, lon, P) {
+    const { e, t, n, F, r0 } = lccC(P), r = e.a * F * t(lat) ** n, th = n * (lon - P.lon0) * D;
+    return { E: P.FE + r * Math.sin(th), N: P.FN + r0 - r * Math.cos(th) };
+  }
+  function lccInv(E, N, P) {
+    const { e, ec, n, F, r0 } = lccC(P), x = E - P.FE, y = r0 - (N - P.FN);
+    const r = Math.sign(n) * Math.hypot(x, y), t = (r / (e.a * F)) ** (1 / n), th = Math.atan2(x, y);
+    let lat = Math.PI / 2 - 2 * Math.atan(t);
+    for (let i = 0; i < 15; i++) lat = Math.PI / 2 - 2 * Math.atan(t * ((1 - ec * Math.sin(lat)) / (1 + ec * Math.sin(lat))) ** (ec / 2));
+    return { lat: lat / D, lon: th / n / D + P.lon0 };
+  }
+
+  // ---- projections ----
+  const OSGB = { ell: 'AIRY', k0: 0.9996012717, lat0: 49, lon0: -2, FE: 400000, FN: -100000 };
+  const IRL = { ell: 'AIRYMOD', k0: 1.000035, lat0: 53.5, lon0: -8, FE: 200000, FN: 250000 };
+  const ITM = { ell: 'GRS80', k0: 0.99982, lat0: 53.5, lon0: -8, FE: 600000, FN: 750000 };
+  const utmP = (zone, south, ell) => ({ ell: ell || 'WGS84', k0: 0.9996, lat0: 0, lon0: zone * 6 - 183, FE: 500000, FN: south ? 10000000 : 0 });
+  const utmZone = (lat, lon) => {
+    let z = Math.floor((lon + 180) / 6) + 1;
+    if (lat >= 56 && lat < 64 && lon >= 3 && lon < 12) z = 32;
+    if (lat >= 72) { if (lon >= 0 && lon < 9) z = 31; else if (lon >= 9 && lon < 21) z = 33; else if (lon >= 21 && lon < 33) z = 35; else if (lon >= 33 && lon < 42) z = 37; }
+    return Math.min(60, Math.max(1, z));
+  };
+  const BANDS = 'CDEFGHJKLMNPQRSTUVWXX';
+  const bandOf = lat => BANDS[Math.min(20, Math.max(0, Math.floor((lat + 80) / 8)))];
+
+  // ---- parsing helpers ----
+  const num = s => { const v = parseFloat(String(s).replace(',', '.').trim()); return isFinite(v) ? v : NaN; };
+  function parseAngle(s, isLat) {
+    s = String(s || '').trim().toUpperCase().replace(/,/g, '.');
+    if (!s) throw 'empty';
+    let sign = 1;
+    const hem = s.match(/[NSEWO]/);
+    if (hem) { if (hem[0] === 'S' || hem[0] === 'W' || hem[0] === 'O') sign = -1; if (isLat && /[EWO]/.test(hem[0])) throw 'Latitude must use N or S'; if (!isLat && /[NS]/.test(hem[0])) throw 'Longitude must use E or W'; }
+    if (/^\s*-/.test(s)) sign = -sign;
+    const parts = s.match(/\d+(?:\.\d+)?/g);
+    if (!parts || parts.length > 3) throw 'Could not read the angle';
+    const [d, m = 0, sec = 0] = parts.map(Number);
+    if (parts.length > 1 && (m >= 60 || sec >= 60)) throw 'Minutes and seconds must be under 60';
+    const v = sign * (d + m / 60 + sec / 3600);
+    if (isLat && Math.abs(v) > 90) throw 'Latitude must be between -90 and 90';
+    if (!isLat && Math.abs(v) > 180) throw 'Longitude must be between -180 and 180';
+    return v;
+  }
+  function fmtDMS(v, isLat) {
+    const h = isLat ? (v < 0 ? 'S' : 'N') : (v < 0 ? 'W' : 'E');
+    let a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60), s = ((a - d) * 60 - m) * 60;
+    if (s >= 59.995) { s = 0; m++; } if (m >= 60) { m = 0; d++; }
+    return `${d}°${String(m).padStart(2, '0')}′${s.toFixed(2).padStart(5, '0')}″${h}`;
+  }
+
+  // OS National Grid letters
+  function osgbFromRef(ref) {
+    const s = ref.toUpperCase().replace(/\s+/g, '');
+    const m = s.match(/^([A-HJ-Z])([A-HJ-Z])(\d*)$/);
+    if (!m) throw 'Use two letters then digits, e.g. SU 12345 67890';
+    const dg = m[3]; if (dg.length % 2 || dg.length > 10) throw 'Need an even number of digits (up to 10)';
+    let l1 = m[1].charCodeAt(0) - 65, l2 = m[2].charCodeAt(0) - 65;
+    if (l1 > 7) l1--; if (l2 > 7) l2--;
+    const e100 = ((l1 - 2) % 5) * 5 + (l2 % 5), n100 = (19 - Math.floor(l1 / 5) * 5) - Math.floor(l2 / 5);
+    if (e100 < 0 || e100 > 6 || n100 < 0 || n100 > 12) throw 'That grid square is outside Great Britain';
+    const h = dg.length / 2, f = 10 ** (5 - h);
+    const e = h ? +dg.slice(0, h) * f : 0, n = h ? +dg.slice(h) * f : 0;
+    return { E: e100 * 1e5 + e + f / 2 * (h < 5 ? 1 : 0), N: n100 * 1e5 + n + f / 2 * (h < 5 ? 1 : 0), prec: f };
+  }
+  function osgbToRef(E, N) {
+    const e100 = Math.floor(E / 1e5), n100 = Math.floor(N / 1e5);
+    if (e100 < 0 || e100 > 6 || n100 < 0 || n100 > 12) return '';
+    let l1 = (19 - n100) - (19 - n100) % 5 + Math.floor((e100 + 10) / 5), l2 = (19 - n100) * 5 % 25 + e100 % 5;
+    if (l1 > 7) l1++; if (l2 > 7) l2++;
+    const p = v => String(Math.floor(v % 1e5)).padStart(5, '0');
+    return String.fromCharCode(l1 + 65, l2 + 65) + ' ' + p(E) + ' ' + p(N);
+  }
+  // Irish Grid letters (single letter, 5x5 squares, I omitted)
+  function irlFromRef(ref) {
+    const s = ref.toUpperCase().replace(/\s+/g, '');
+    const m = s.match(/^([A-HJ-Z])(\d*)$/);
+    if (!m) throw 'Use one letter then digits, e.g. O 12345 67890';
+    const dg = m[2]; if (dg.length % 2 || dg.length > 10) throw 'Need an even number of digits (up to 10)';
+    let l = m[1].charCodeAt(0) - 65; if (l > 7) l--;
+    const e100 = l % 5, n100 = 4 - Math.floor(l / 5);
+    const h = dg.length / 2, f = 10 ** (5 - h);
+    const e = h ? +dg.slice(0, h) * f : 0, n = h ? +dg.slice(h) * f : 0;
+    return { E: e100 * 1e5 + e + f / 2 * (h < 5 ? 1 : 0), N: n100 * 1e5 + n + f / 2 * (h < 5 ? 1 : 0), prec: f };
+  }
+  function irlToRef(E, N) {
+    const e100 = Math.floor(E / 1e5), n100 = Math.floor(N / 1e5);
+    if (e100 < 0 || e100 > 4 || n100 < 0 || n100 > 4) return '';
+    let l = (4 - n100) * 5 + e100; if (l > 7) l++;
+    const p = v => String(Math.floor(v % 1e5)).padStart(5, '0');
+    return String.fromCharCode(l + 65) + ' ' + p(E) + ' ' + p(N);
+  }
+  // MGRS
+  const COLS = ['ABCDEFGH', 'JKLMNPQR', 'STUVWXYZ'], ROWS = 'ABCDEFGHJKLMNPQRSTUV';
+  function mgrsParse(ref) {
+    const s = ref.toUpperCase().replace(/\s+/g, '');
+    const m = s.match(/^(\d{1,2})([C-HJ-NP-X])([A-HJ-NP-Z])([A-HJ-NP-V])(\d*)$/);
+    if (!m) throw 'Use zone, band, two letters, digits, e.g. 30S WF 12345 67890';
+    const zone = +m[1], band = m[2], dg = m[5];
+    if (zone < 1 || zone > 60) throw 'Zone must be 1 to 60';
+    if (dg.length % 2 || dg.length > 10) throw 'Need an even number of digits (up to 10)';
+    const ci = COLS[(zone - 1) % 3].indexOf(m[3]); if (ci < 0) throw 'Column letter does not fit this zone';
+    let ri = ROWS.indexOf(m[4]); if (zone % 2 === 0) ri = (ri - 5 + 20) % 20;
+    const h = dg.length / 2, f = 10 ** (5 - h);
+    const e = (ci + 1) * 1e5 + (h ? +dg.slice(0, h) * f : 0) + (h < 5 ? f / 2 : 0);
+    let n = ri * 1e5 + (h ? +dg.slice(h) * f : 0) + (h < 5 ? f / 2 : 0);
+    const south = band < 'N', bLat = (BANDS.indexOf(band)) * 8 - 80;
+    const P = utmP(zone, south);
+    const nMin = tmFwd(bLat, P.lon0, P).N;
+    while (n < nMin - 1e5) n += 2e6;
+    return { zone, south, E: e, N: n, prec: f };
+  }
+  function mgrsFormat(lat, lon) {
+    const zone = utmZone(lat, lon), band = bandOf(lat), P = utmP(zone, lat < 0), u = tmFwd(lat, lon, P);
+    const col = COLS[(zone - 1) % 3][Math.floor(u.E / 1e5) - 1];
+    let ri = Math.floor(u.N / 1e5) % 20; if (zone % 2 === 0) ri = (ri + 5) % 20;
+    const p = v => String(Math.floor(v % 1e5)).padStart(5, '0');
+    return `${zone}${band} ${col}${ROWS[ri]} ${p(u.E)} ${p(u.N)}`;
+  }
+
+  // ---- format catalogue ----
+  // kind: 'll' (two angle fields), 'en' (E,N), 'ref' (one text field), 'utm' (zone + hemisphere + E,N)
+  const F = [
+    { id: 'osgb_ref', group: 'United Kingdom', name: 'OS National Grid reference (e.g. SU 12345 67890)', kind: 'ref', ph: 'SU 12345 67890' },
+    { id: 'osgb_en', group: 'United Kingdom', name: 'OS National Grid easting / northing (m)', kind: 'en' },
+    { id: 'irl_ref', group: 'United Kingdom', name: 'Irish Grid reference, N. Ireland (e.g. J 12345 67890)', kind: 'ref', ph: 'J 12345 67890' },
+    { id: 'itm', group: 'United Kingdom', name: 'Irish Transverse Mercator (ITM) easting / northing', kind: 'en' },
+    { id: 'etrs_utm', group: 'Europe', name: 'ETRS89 / UTM (zone, easting, northing)', kind: 'utm' },
+    { id: 'etrs_ll', group: 'Europe', name: 'ETRS89 latitude / longitude', kind: 'll' },
+    { id: 'ed50_utm', group: 'Europe', name: 'ED50 / UTM (older Spanish and European maps)', kind: 'utm' },
+    { id: 'l93', group: 'Europe', name: 'France Lambert-93 (RGF93) easting / northing', kind: 'en' },
+    { id: 'wgs_dd', group: 'World', name: 'WGS84 latitude / longitude, decimal degrees', kind: 'll', ph: ['36.95123', '-1.90321'] },
+    { id: 'wgs_dms', group: 'World', name: 'WGS84 latitude / longitude, degrees minutes seconds', kind: 'll', ph: ['36°57\'04.4"N', '1°54\'11.6"W'] },
+    { id: 'wgs_ddm', group: 'World', name: 'WGS84 latitude / longitude, degrees decimal minutes', kind: 'll', ph: ['36°57.074\'N', '1°54.193\'W'] },
+    { id: 'wgs_utm', group: 'World', name: 'WGS84 / UTM (zone, easting, northing)', kind: 'utm' },
+    { id: 'mgrs', group: 'World', name: 'MGRS military grid (e.g. 30S WF 12345 67890)', kind: 'ref', ph: '30S WF 12345 67890' },
+  ];
+  const fmt = id => F.find(f => f.id === id);
+
+  /* Convert an input record {fmt, a, b, zone, hemi} to WGS84 {lat, lon} plus a tidy echo. Throws a plain-language message. */
+  function toWGS84(inp) {
+    const f = fmt(inp.fmt); if (!f) throw 'Choose a coordinate format';
+    const en = () => { const E = num(inp.a), N = num(inp.b); if (!isFinite(E) || !isFinite(N)) throw 'Enter both easting and northing as numbers'; return { E, N }; };
+    const utm = () => {
+      const z = parseInt(inp.zone, 10); if (!(z >= 1 && z <= 60)) throw 'UTM zone must be 1 to 60';
+      const { E, N } = en(); if (E < 100000 || E > 900000) throw 'UTM easting should be between 100000 and 900000';
+      if (N < 0 || N > 10000000) throw 'UTM northing should be between 0 and 10000000';
+      return { z, s: inp.hemi === 'S', E, N };
+    };
+    let g;
+    switch (f.id) {
+      case 'wgs_dd': case 'wgs_dms': case 'wgs_ddm': case 'etrs_ll':
+        g = { lat: parseAngle(inp.a, true), lon: parseAngle(inp.b, false) }; break;
+      case 'osgb_ref': { const r = osgbFromRef(inp.a); g = toWGS(...Object.values(tmInv(r.E, r.N, OSGB)), 'OSGB36'); g.prec = r.prec; break; }
+      case 'osgb_en': { const { E, N } = en(); if (E < 0 || E > 700000 || N < 0 || N > 1300000) throw 'Outside the OS National Grid'; const l = tmInv(E, N, OSGB); g = toWGS(l.lat, l.lon, 'OSGB36'); break; }
+      case 'irl_ref': { const r = irlFromRef(inp.a); const l = tmInv(r.E, r.N, IRL); g = toWGS(l.lat, l.lon, 'TM75'); g.prec = r.prec; break; }
+      case 'itm': { const { E, N } = en(); g = tmInv(E, N, ITM); break; }
+      case 'etrs_utm': case 'wgs_utm': { const u = utm(); g = tmInv(u.E, u.N, utmP(u.z, u.s, f.id === 'etrs_utm' ? 'GRS80' : 'WGS84')); break; }
+      case 'ed50_utm': { const u = utm(); const l = tmInv(u.E, u.N, utmP(u.z, u.s, 'INTL')); g = toWGS(l.lat, l.lon, 'ED50'); break; }
+      case 'l93': { const { E, N } = en(); g = lccInv(E, N, L93); break; }
+      case 'mgrs': { const r = mgrsParse(inp.a); g = tmInv(r.E, r.N, utmP(r.zone, r.south)); g.prec = r.prec; break; }
+    }
+    if (!isFinite(g.lat) || !isFinite(g.lon)) throw 'Could not convert these coordinates';
+    return { lat: g.lat, lon: g.lon, prec: g.prec || 0 };
+  }
+
+  /* Express WGS84 lat/lon in a given format (for showing and exporting). */
+  function fromWGS84(lat, lon, id, zone) {
+    switch (id) {
+      case 'wgs_dd': case 'etrs_ll': return lat.toFixed(6) + ', ' + lon.toFixed(6);
+      case 'wgs_dms': return fmtDMS(lat, true) + ' ' + fmtDMS(lon, false);
+      case 'wgs_ddm': { const f = (v, L) => { const a = Math.abs(v), d = Math.floor(a); return `${d}°${((a - d) * 60).toFixed(4)}′${L ? (v < 0 ? 'S' : 'N') : (v < 0 ? 'W' : 'E')}`; }; return f(lat, 1) + ' ' + f(lon, 0); }
+      case 'osgb_ref': case 'osgb_en': { const o = fromWGS(lat, lon, 'OSGB36'), p = tmFwd(o.lat, o.lon, OSGB); return id === 'osgb_ref' ? osgbToRef(p.E, p.N) : p.E.toFixed(1) + ' E, ' + p.N.toFixed(1) + ' N'; }
+      case 'irl_ref': { const o = fromWGS(lat, lon, 'TM75'), p = tmFwd(o.lat, o.lon, IRL); return irlToRef(p.E, p.N); }
+      case 'itm': { const p = tmFwd(lat, lon, ITM); return p.E.toFixed(1) + ' E, ' + p.N.toFixed(1) + ' N'; }
+      case 'l93': { const p = lccFwd(lat, lon, L93); return p.E.toFixed(1) + ' E, ' + p.N.toFixed(1) + ' N'; }
+      case 'mgrs': return mgrsFormat(lat, lon);
+      default: { // UTM variants
+        const z = zone || utmZone(lat, lon), ell = id === 'etrs_utm' ? 'GRS80' : id === 'ed50_utm' ? 'INTL' : 'WGS84';
+        const g = id === 'ed50_utm' ? fromWGS(lat, lon, 'ED50') : { lat, lon };
+        const p = tmFwd(g.lat, g.lon, utmP(z, lat < 0, ell));
+        return `${z}${lat < 0 ? 'S' : 'N'} ${p.E.toFixed(1)} E, ${p.N.toFixed(1)} N`;
+      }
+    }
+  }
+  function utm(lat, lon, zone) { const z = zone || utmZone(lat, lon), p = tmFwd(lat, lon, utmP(z, lat < 0)); return { zone: z, south: lat < 0, E: p.E, N: p.N }; }
+
+  /* Geodesic distance (m) and forward azimuths on WGS84 (Vincenty inverse). */
+  function inverse(lat1, lon1, lat2, lon2) {
+    const { a, f } = ELL.WGS84, b = a * (1 - f), L = (lon2 - lon1) * D;
+    const U1 = Math.atan((1 - f) * Math.tan(lat1 * D)), U2 = Math.atan((1 - f) * Math.tan(lat2 * D));
+    const sU1 = Math.sin(U1), cU1 = Math.cos(U1), sU2 = Math.sin(U2), cU2 = Math.cos(U2);
+    let l = L, lp, it = 0, sS, cS, S, sA, c2A, c2Sm;
+    do {
+      const sl = Math.sin(l), cl = Math.cos(l);
+      sS = Math.sqrt((cU2 * sl) ** 2 + (cU1 * sU2 - sU1 * cU2 * cl) ** 2);
+      if (sS === 0) return { d: 0, az12: 0, az21: 0 };
+      cS = sU1 * sU2 + cU1 * cU2 * cl; S = Math.atan2(sS, cS);
+      sA = cU1 * cU2 * sl / sS; c2A = 1 - sA * sA; c2Sm = c2A ? cS - 2 * sU1 * sU2 / c2A : 0;
+      const C = f / 16 * c2A * (4 + f * (4 - 3 * c2A));
+      lp = l; l = L + (1 - C) * f * sA * (S + C * sS * (c2Sm + C * cS * (-1 + 2 * c2Sm * c2Sm)));
+    } while (Math.abs(l - lp) > 1e-12 && ++it < 200);
+    const u2 = c2A * (a * a - b * b) / (b * b);
+    const A = 1 + u2 / 16384 * (4096 + u2 * (-768 + u2 * (320 - 175 * u2))), B = u2 / 1024 * (256 + u2 * (-128 + u2 * (74 - 47 * u2)));
+    const dS = B * sS * (c2Sm + B / 4 * (cS * (-1 + 2 * c2Sm * c2Sm) - B / 6 * c2Sm * (-3 + 4 * sS * sS) * (-3 + 4 * c2Sm * c2Sm)));
+    const sl = Math.sin(l), cl = Math.cos(l);
+    const az12 = (Math.atan2(cU2 * sl, cU1 * sU2 - sU1 * cU2 * cl) / D + 360) % 360;
+    const az21 = (Math.atan2(cU1 * sl, -sU1 * cU2 + cU1 * sU2 * cl) / D + 180 + 360) % 360;
+    return { d: b * A * (S - dS), az12, az21 };
+  }
+
+  return { F, fmt, toWGS84, fromWGS84, utm, utmZone, inverse, parseAngle, fmtDMS, mgrsFormat,
+    _: { tmFwd, tmInv, OSGB, IRL, ITM, utmP, toWGS, fromWGS, lccFwd, lccInv, L93, osgbToRef, osgbFromRef, irlFromRef, irlToRef, mgrsParse } };
+})();
+if (typeof module !== 'undefined') module.exports = GEO;
+
+</script>
+<script>
+/* GEOGtopo app: project setup (step 1), project page (step 2), point pages (step 3), session files. */
+(() => {
+  const KEY = 'geogtopo.v1';
+  const $ = s => document.querySelector(s);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = (n, w = 3) => String(n).padStart(w, '0');
+  const isoLocal = d => { const o = -d.getTimezoneOffset(), s = o >= 0 ? '+' : '-', a = Math.abs(o); return `${d.getFullYear()}-${pad(d.getMonth() + 1, 2)}-${pad(d.getDate(), 2)}T${pad(d.getHours(), 2)}:${pad(d.getMinutes(), 2)}:${pad(d.getSeconds(), 2)}${s}${pad(Math.floor(a / 60), 2)}:${pad(a % 60, 2)}`; };
+  const ymd = d => `${d.getFullYear()}${pad(d.getMonth() + 1, 2)}${pad(d.getDate(), 2)}`;
+  const nice = iso => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  const safe = s => String(s || '').trim().replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'project';
+  const baseLabel = i => { let s = ''; i++; while (i > 0) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const fnum = (v, d = 2) => isFinite(v) ? Number(v).toFixed(d) : '';
+  const D = Math.PI / 180;
+
+  // ---------- storage ----------
+  let S;
+  try { S = JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { S = null; }
+  if (!S || !Array.isArray(S.projects)) S = { projects: [], view: { page: 'home' } };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save on this device: ' + e); } };
+  const proj = () => S.projects.find(p => p.id === S.view.pid);
+  const sess = () => { const p = proj(); return p && p.sessions[S.view.sidx]; };
+
+  // ---------- small UI helpers ----------
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 4000); }
+  function ask(msg, yes, no) {
+    const d = $('#dlg'); d.querySelector('p').textContent = msg; d.hidden = false;
+    d.querySelector('.yes').textContent = yes || 'Yes'; d.querySelector('.no').textContent = no || 'Cancel';
+    return new Promise(r => { d.onclick = e => { const b = e.target.closest('button'); if (!b) return; d.hidden = true; r(b.classList.contains('yes')); }; });
+  }
+  function go(page, extra) { Object.assign(S.view, { page }, extra || {}); save(); render(); window.scrollTo(0, 0); }
+
+  const fmtOptions = sel => {
+    const groups = [...new Set(GEO.F.map(f => f.group))];
+    return groups.map(g => `<optgroup label="${g}">${GEO.F.filter(f => f.group === g).map(f => `<option value="${f.id}"${f.id === sel ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</optgroup>`).join('');
+  };
+  // coordinate input block; prefix makes ids unique
+  function coordInputs(px, c) {
+    const f = GEO.fmt(c.fmt) || GEO.F[0];
+    let h = `<label>Coordinate format<select id="${px}fmt" data-k="fmt">${fmtOptions(f.id)}</select></label>`;
+    if (f.kind === 'll') {
+      const ph = f.ph || ['36.95123', '-1.90321'];
+      h += `<div class="row"><label>Latitude<input id="${px}a" data-k="a" value="${esc(c.a)}" placeholder="${esc(ph[0])}" autocomplete="off"></label><label>Longitude<input id="${px}b" data-k="b" value="${esc(c.b)}" placeholder="${esc(ph[1])}" autocomplete="off"></label></div>`;
+    } else if (f.kind === 'ref') {
+      h += `<label>Grid reference<input id="${px}a" data-k="a" value="${esc(c.a)}" placeholder="${esc(f.ph)}" autocapitalize="characters" autocomplete="off"></label>`;
+    } else {
+      if (f.kind === 'utm') h += `<div class="row"><label>UTM zone<input id="${px}zone" data-k="zone" inputmode="numeric" value="${esc(c.zone)}" placeholder="30"></label><label>Hemisphere<select id="${px}hemi" data-k="hemi"><option value="N"${c.hemi !== 'S' ? ' selected' : ''}>North</option><option value="S"${c.hemi === 'S' ? ' selected' : ''}>South</option></select></label></div>`;
+      h += `<div class="row"><label>Easting X (m)<input id="${px}a" data-k="a" inputmode="decimal" value="${esc(c.a)}" autocomplete="off"></label><label>Northing Y (m)<input id="${px}b" data-k="b" inputmode="decimal" value="${esc(c.b)}" autocomplete="off"></label></div>`;
+    }
+    return h + `<p class="conv" id="${px}conv"></p>`;
+  }
+  function tryConv(c) { try { const g = GEO.toWGS84(c); return { ok: true, g }; } catch (e) { return { ok: false, msg: typeof e === 'string' ? e : 'Could not read these coordinates' }; } }
+  function convText(c) {
+    if (!c.a && !c.b) return '';
+    const r = tryConv(c);
+    if (!r.ok) return `<span class="err">${esc(r.msg)}</span>`;
+    const u = GEO.utm(r.g.lat, r.g.lon);
+    return `Reads as ${GEO.fmtDMS(r.g.lat, true)} ${GEO.fmtDMS(r.g.lon, false)} (WGS84) · UTM ${u.zone}${u.south ? 'S' : 'N'} ${u.E.toFixed(0)} E ${u.N.toFixed(0)} N${r.g.prec > 1 ? ` · reference is to the nearest ${r.g.prec} m` : ''}`;
+  }
+  function bindCoord(px, obj, onChange) {
+    document.querySelectorAll(`[id^="${px}"][data-k]`).forEach(el => {
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+        obj[el.dataset.k] = el.value;
+        if (el.dataset.k === 'fmt') { onChange && onChange(true); return; }
+        const cv = $('#' + px + 'conv'); if (cv) cv.innerHTML = convText(obj);
+        onChange && onChange(false);
+      });
+    });
+    const cv = $('#' + px + 'conv'); if (cv) cv.innerHTML = convText(obj);
+  }
+
+  // ---------- calculations ----------
+  // eye: clinometer height above ground at the point; tgt: height above the base mark of what was sighted
+  function obsCalc(p, pt, o, g) {
+    const b = p.bases.find(x => x.label === o.base); if (!b || !g) return null;
+    const inv = GEO.inverse(g.lat, g.lon, b.lat, b.lon), d = inv.d;
+    const r = { d, trueBrg: inv.az12 };
+    const sg = +p.sigGps || 0, st = (+p.sigClino || 0) * D;
+    r.expMag = ((inv.az12 - (+p.decl || 0)) % 360 + 360) % 360;
+    if (o.brg !== '' && o.brg != null && isFinite(+o.brg)) {
+      let df = +o.brg - r.expMag; df = ((df + 540) % 360) - 180; r.brgDiff = df;
+      r.brgTol = Math.max(5, 2 * Math.atan2(sg, Math.max(d, 1)) / D);
+    }
+    if (o.clino !== '' && o.clino != null && isFinite(+o.clino) && Math.abs(+o.clino) < 90) {
+      const th = +o.clino * D, c = 6.83e-8 * d * d;
+      r.H = +b.H + (+o.tgt || 0) - (+o.eye || 0) - d * Math.tan(th) - c;
+      r.curv = c;
+      r.sig = Math.hypot(Math.tan(th) * sg, d / Math.cos(th) ** 2 * st);
+    }
+    return r;
+  }
+  function pointCalc(p, pt) {
+    const cv = tryConv(pt.c); if (!cv.ok) return { err: cv.msg };
+    const g = cv.g, obs = pt.obs.map(o => obsCalc(p, pt, o, g));
+    const hs = obs.filter(r => r && isFinite(r.H));
+    const out = { g, obs };
+    if (hs.length) {
+      const w = hs.map(r => 1 / Math.max(r.sig, 0.001) ** 2), sw = w.reduce((a, b) => a + b, 0);
+      out.H = hs.reduce((a, r, i) => a + r.H * w[i], 0) / sw; out.sig = 1 / Math.sqrt(sw); out.n = hs.length;
+      if (hs.length > 1) out.spread = Math.max(...hs.map(r => r.H)) - Math.min(...hs.map(r => r.H));
+    }
+    // compass intersection from two or more bearings (local plane around the GPS position)
+    const lines = [];
+    pt.obs.forEach((o, i) => {
+      const r = obs[i], b = p.bases.find(x => x.label === o.base);
+      if (!r || !b || o.brg === '' || !isFinite(+o.brg)) return;
+      const inv = GEO.inverse(g.lat, g.lon, b.lat, b.lon), e = inv.d * Math.sin(inv.az12 * D), n = inv.d * Math.cos(inv.az12 * D);
+      const beta = (+o.brg + (+p.decl || 0)) * D; // true bearing point -> base
+      lines.push({ e, n, s: Math.sin(beta), c: Math.cos(beta) });
+    });
+    if (lines.length >= 2) {
+      let a11 = 0, a12 = 0, a22 = 0, b1 = 0, b2 = 0, best = 0;
+      lines.forEach(L => { const nx = L.c, ny = -L.s, k = nx * L.e + ny * L.n; a11 += nx * nx; a12 += nx * ny; a22 += ny * ny; b1 += nx * k; b2 += ny * k; });
+      for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) { let a = Math.abs(Math.atan2(lines[i].s, lines[i].c) - Math.atan2(lines[j].s, lines[j].c)) / D % 180; best = Math.max(best, Math.min(a, 180 - a)); }
+      const det = a11 * a22 - a12 * a12;
+      if (best > 2 && Math.abs(det) > 1e-9) {
+        const x = (b1 * a22 - b2 * a12) / det, y = (a11 * b2 - a12 * b1) / det;
+        out.fix = { off: Math.hypot(x, y), weak: best < 30 };
+      }
+    }
+    return out;
+  }
+
+  // ---------- pages ----------
+  function render() {
+    const v = S.view, el = $('#app');
+    if (v.page === 'setup') el.innerHTML = pageSetup();
+    else if (v.page === 'project' && proj()) el.innerHTML = pageProject();
+    else if (v.page === 'point' && sess()) el.innerHTML = pagePoint();
+    else if (v.page === 'done' && sess()) el.innerHTML = pageDone();
+    else { S.view = { page: 'home' }; el.innerHTML = pageHome(); }
+    bind[S.view.page] && bind[S.view.page]();
+  }
+
+  function pageHome() {
+    const list = S.projects.slice().sort((a, b) => (b.created > a.created ? 1 : -1)).map(p => {
+      const open = p.sessions.some(s => !s.finished);
+      return `<li><button class="card" data-open="${p.id}"><b>${esc(p.title)}</b><span>${esc(p.area)} · ${esc(p.user)}</span><span>Created ${esc(nice(p.created))} · ${p.bases.length} base point${p.bases.length === 1 ? '' : 's'} · ${p.sessions.length} session${p.sessions.length === 1 ? '' : 's'}${open ? ' · <em>session open</em>' : ''}</span></button></li>`;
+    }).join('');
+    return `<header><h1>GEOGtopo</h1><p>Topographic survey points referenced to known base points by compass and clinometer.</p></header>
+    <main><button class="big" id="newp">New project</button>
+    ${list ? `<h2>Your projects</h2><ul class="cards">${list}</ul>` : '<p class="muted">No projects yet. Start one to enter your base points.</p>'}
+    <details class="tools"><summary>Back up or restore</summary>
+      <p class="muted">Projects are stored on this device only. Save a backup file now and then, especially before clearing the browser or uninstalling.</p>
+      <div class="btns"><button id="bk">Save backup file</button><label class="filebtn">Restore from backup<input type="file" id="rs" accept=".json,application/json"></label></div>
+    </details></main>`;
+  }
+
+  function newProject() {
+    const now = new Date();
+    return { id: 'p' + now.getTime().toString(36), title: '', user: '', area: '', created: isoLocal(now), fmt: 'wgs_dd', hdatum: 'm above mean sea level',
+      decl: '', sigGps: 3, sigClino: 0.5, eye: '', tgt: 1.6, bases: [], sessions: [], draft: true };
+  }
+
+  function pageSetup() {
+    const p = proj(), locked = p.sessions.length > 0;
+    const bases = p.bases.map((b, i) => `<section class="base" data-i="${i}"><h3>Base point ${esc(b.label)}${p.bases.length > 1 && !locked ? ` <button class="link rm" data-rm="${i}">Remove</button>` : ''}</h3>
+      ${coordInputs('b' + i, b)}
+      <div class="row"><label>Known height (m)<input id="b${i}H" inputmode="decimal" value="${esc(b.H)}" placeholder="e.g. 12.35"></label><label>Description (optional)<input id="b${i}note" value="${esc(b.note)}" placeholder="e.g. bolt on wall corner"></label></div></section>`).join('');
+    return `<header><button class="back" data-go="home">‹ Projects</button><h1>${p.draft ? 'New project' : 'Edit project'}</h1><p>Step 1: project details and base points</p></header>
+    <main>
+      <section><label>Project title<input id="title" value="${esc(p.title)}" placeholder="e.g. Algarrobico terraces"></label>
+      <div class="row"><label>User ID<input id="user" value="${esc(p.user)}" placeholder="e.g. WF"></label><label>Your eye height (m)<input id="eye" inputmode="decimal" value="${esc(p.eye)}" placeholder="e.g. 1.62"></label></div>
+      <p class="muted" style="margin-top:-4px">Ground to eye level for this user. It is used for every clinometer sight, so measure it rather than guess.</p>
+      <label>Field area / name<input id="area" value="${esc(p.area)}" placeholder="e.g. Carboneras, Almería"></label>
+      <p class="muted">Project file started ${esc(nice(p.created))} (${esc(p.created)}).</p></section>
+      <h2>Base points</h2>
+      <p class="muted">Enter each known point's coordinates in whatever format you have, and its known height. Bases are labelled A, B, C… and keep their letters for the life of this project.</p>
+      <label>Heights are in<input id="hdatum" value="${esc(p.hdatum)}"></label>
+      ${bases}
+      ${locked ? '<p class="muted">Base points are fixed now that this project has recorded sessions. Start a new project to use different bases.</p>' : `<button id="addb">Add another base point</button>`}
+      <details class="tools" ${p.draft ? '' : 'open'}><summary>Measurement settings</summary>
+        <p class="muted">Used to check compass bearings and to estimate how reliable each height is. You can change these later.</p>
+        <div class="row"><label>Magnetic declination (°, east +)<input id="decl" inputmode="decimal" value="${esc(p.decl)}" placeholder="0"></label><label>GPS horizontal accuracy (± m)<input id="sigGps" inputmode="decimal" value="${esc(p.sigGps)}"></label></div>
+        <div class="row"><label>Clinometer accuracy (± °)<input id="sigClino" inputmode="decimal" value="${esc(p.sigClino)}"></label><label>Default sighted height above base mark (m)<input id="tgt" inputmode="decimal" value="${esc(p.tgt)}"></label></div>
+        <p class="muted">If you sight a mark on a pole at the base set to your own eye height, the two heights cancel. Declination for your site and date: NOAA's magnetic field calculator (ngdc.noaa.gov/geomag/calculators).</p>
+      </details>
+      <p class="err" id="serr"></p>
+      <button class="big" id="done">Done</button>
+    </main>`;
+  }
+
+  function pageProject() {
+    const p = proj(), today = ymd(new Date());
+    const open = p.sessions.findIndex(s => !s.finished);
+    const bases = p.bases.map(b => `<tr><td><b>${esc(b.label)}</b></td><td>${esc(GEO.fromWGS84(b.lat, b.lon, b.fmt, +b.zone || undefined))}${b.note ? `<br><span class="muted">${esc(b.note)}</span>` : ''}</td><td>${fnum(+b.H, 3)} m</td></tr>`).join('');
+    const sessions = p.sessions.map((s, i) => `<li><span><b>${esc(fileBase(p, s))}</b><br><span class="muted">${s.points.length} point${s.points.length === 1 ? '' : 's'} · started ${esc(nice(s.started))}${s.finished ? '' : ' · <em>open</em>'}</span></span>${s.finished ? `<button data-dl="${i}">Files</button>` : `<button data-cont="${i}">Continue</button>`}</li>`).join('');
+    const nToday = p.sessions.filter(s => s.date === today).length + 1;
+    return `<header><button class="back" data-go="home">‹ Projects</button><h1>${esc(p.title)}</h1><p>${esc(p.area)} · ${esc(p.user)} (eye height ${esc(p.eye)} m) · started ${esc(nice(p.created))}</p></header>
+    <main>
+      ${open >= 0 ? `<button class="big" data-cont="${open}">Continue session ${pad(p.sessions[open].num)}</button>` : `<button class="big" id="startS">Start new session</button><p class="muted center">This will be session ${pad(nToday)} for ${today.slice(6)}/${today.slice(4, 6)}/${today.slice(0, 4)}.</p>`}
+      <h2>Base points</h2><div class="scroll"><table class="tbl"><tbody>${bases}</tbody></table></div>
+      <p class="muted">Heights in ${esc(p.hdatum)}. ${p.sessions.length ? '' : '<button class="link" id="editp">Edit project or base points</button>'}</p>
+      <h2>Sessions</h2>${sessions ? `<ul class="sess">${sessions}</ul>` : '<p class="muted">No sessions yet.</p>'}
+      <details class="tools"><summary>Measurement settings</summary>
+        <div class="row"><label>Magnetic declination (°, east +)<input id="decl" inputmode="decimal" value="${esc(p.decl)}" placeholder="0"></label><label>GPS horizontal accuracy (± m)<input id="sigGps" inputmode="decimal" value="${esc(p.sigGps)}"></label></div>
+        <div class="row"><label>Clinometer accuracy (± °)<input id="sigClino" inputmode="decimal" value="${esc(p.sigClino)}"></label><label>Default eye height (m)<input id="eye" inputmode="decimal" value="${esc(p.eye)}"></label></div>
+        <label>Default sighted height above base mark (m)<input id="tgt" inputmode="decimal" value="${esc(p.tgt)}"></label>
+      </details>
+      <button class="link danger" id="delp">Delete this project</button>
+    </main>`;
+  }
+
+  function obsBlock(p, pt, o, i, calc) {
+    const r = calc && calc.obs ? calc.obs[i] : null;
+    const brgErr = o.brg !== '' && (!isFinite(+o.brg) || +o.brg > 360 || +o.brg < 0) ? 'Compass heading must be between 0 and 360°' : '';
+    const clErr = o.clino !== '' && (!isFinite(+o.clino) || +o.clino > 90 || +o.clino < -90) ? 'Clinometer angle must be between -90° and +90°' : (Math.abs(+o.clino) === 90 ? 'A vertical sight (±90°) gives no height' : '');
+    let res = '';
+    if (r) {
+      res = `<div class="res"><span>Distance to ${esc(o.base)}: <b>${fnum(r.d, 1)} m</b></span>`;
+      if (r.brgDiff != null && !brgErr) {
+        const bad = Math.abs(r.brgDiff) > r.brgTol;
+        res += `<span class="${bad ? 'warn' : ''}">Expected compass heading ${fnum(r.expMag, 1)}° (${r.brgDiff >= 0 ? '+' : ''}${fnum(r.brgDiff, 1)}°)${bad ? ': check the base letter, heading or coordinates' : ''}</span>`;
+      } else res += `<span>Expected compass heading ${fnum(r.expMag, 1)}°</span>`;
+      if (isFinite(r.H) && !clErr) res += `<span>Height from ${esc(o.base)}: <b>${fnum(r.H, 2)} ± ${fnum(r.sig, 2)} m</b></span>`;
+      res += '</div>';
+    }
+    return `<section class="obs" data-o="${i}"><h3>Sight to base ${esc(o.base)}${pt.obs.length > 1 ? ` <button class="link" data-rmo="${i}">Remove</button>` : ''}</h3>
+      <div class="row3"><label>Base point<select data-ok="base">${p.bases.map(b => `<option${b.label === o.base ? ' selected' : ''}>${esc(b.label)}</option>`).join('')}</select></label>
+      <label>Compass heading (°)<input data-ok="brg" inputmode="decimal" value="${esc(o.brg)}" placeholder="0–360"></label>
+      <label>Clinometer (°)<input data-ok="clino" inputmode="decimal" value="${esc(o.clino)}" placeholder="-90 to +90"></label></div>
+      <p class="err">${esc(brgErr)}${brgErr && clErr ? '<br>' : ''}${esc(clErr)}</p>
+      <details><summary>Eye ${esc(o.eye)} m · sighted ${esc(o.tgt)} m above base mark</summary><div class="row"><label>Eye height (m)<input data-ok="eye" inputmode="decimal" value="${esc(o.eye)}"></label><label>Sighted height above base mark (m)<input data-ok="tgt" inputmode="decimal" value="${esc(o.tgt)}"></label></div></details>
+      ${res}</section>`;
+  }
+
+  function pagePoint() {
+    const p = proj(), s = sess(), pt = s.points[S.view.pidx];
+    const calc = pointCalc(p, pt);
+    const used = new Set(pt.obs.map(o => o.base));
+    const canAdd = p.bases.some(b => !used.has(b.label));
+    let summary = '';
+    if (calc.err && (pt.c.a || pt.c.b)) summary = '';
+    else if (isFinite(calc.H)) {
+      summary = `<div class="sum"><span>Point height</span><b>${fnum(calc.H, 2)} m</b><span>± ${fnum(calc.sig, 2)} m${calc.n > 1 ? ` · from ${calc.n} bases, spread ${fnum(calc.spread, 2)} m` : ''}</span>
+      ${calc.n > 1 && calc.spread > 3 * calc.sig + 0.05 ? '<em>The bases disagree by more than expected: check the readings.</em>' : ''}
+      ${calc.fix ? `<span class="muted">Compass bearings cross ${fnum(calc.fix.off, 1)} m from the GPS position${calc.fix.weak ? ' (sight lines cross at a shallow angle, so this is weak)' : ''}.</span>` : ''}</div>`;
+    }
+    const list = s.points.map((q, i) => `<button class="chip${i === S.view.pidx ? ' on' : ''}" data-pt="${i}">${pad(q.n)}</button>`).join('');
+    return `<header><button class="back" data-go="project">‹ ${esc(p.title)}</button><h1 class="pid">${esc(pt.id)}</h1><p>Session ${pad(s.num)} · point ${pad(pt.n)} · ${esc(nice(pt.time))}</p></header>
+    <main>
+      <h2>Position from GPS</h2>
+      ${coordInputs('pc', pt.c)}
+      <h2>Sights to base points</h2>
+      <div id="obsWrap">${pt.obs.map((o, i) => obsBlock(p, pt, o, i, calc)).join('')}</div>
+      ${canAdd ? '<button id="addo">Relate to additional base point</button>' : ''}
+      <div id="sumWrap">${summary}</div>
+      <label>Comments and notes<textarea id="note" rows="3" placeholder="e.g. inner edge of terrace 2, top of beach conglomerate">${esc(pt.note)}</textarea></label>
+      <p class="err" id="perr"></p>
+      <div class="btns two"><button class="big" id="next">Move to next point</button><button class="big alt" id="fin">Finish recording session</button></div>
+      <div class="chips"><span class="muted">Points this session:</span>${list}</div>
+    </main>`;
+  }
+
+  function pageDone() {
+    const p = proj(), s = sess(), rows = s.points.map(q => { const c = pointCalc(p, q); return `<tr><td>${esc(q.id)}</td><td>${c.err ? '<span class="err">bad coordinates</span>' : esc(GEO.fromWGS84(c.g.lat, c.g.lon, q.c.fmt, +q.c.zone || undefined))}</td><td>${isFinite(c.H) ? fnum(c.H, 2) + ' ± ' + fnum(c.sig, 2) : '–'}</td></tr>`; }).join('');
+    return `<header><button class="back" data-go="project">‹ ${esc(p.title)}</button><h1>Session ${pad(s.num)} finished</h1><p>${s.points.length} point${s.points.length === 1 ? "" : "s"} · ${esc(nice(s.started))} to ${esc(nice(s.finished))}</p></header>
+    <main>
+      <p>Session file: <b>${esc(fileBase(p, s))}</b></p>
+      <div class="btns"><button class="big" id="dlcsv">Download CSV</button><button id="dljson">Download full record (JSON)</button><button id="cpcsv">Copy CSV</button></div>
+      <p class="muted" id="dlmsg"></p>
+      <div class="scroll"><table class="tbl stack"><thead><tr><th>Point</th><th>Position</th><th>Height (m)</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <button class="big alt" data-go="project">Back to project</button>
+    </main>`;
+  }
+
+  // ---------- session files ----------
+  const fileBase = (p, s) => `GEOGtopo_${safe(p.title)}_${s.date}_${pad(s.num)}`;
+  const csvq = v => { v = v == null ? '' : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  function inputText(c) { const f = GEO.fmt(c.fmt); if (!f) return ''; return f.kind === 'ref' ? c.a : f.kind === 'utm' ? `${c.zone}${c.hemi || 'N'} ${c.a} ${c.b}` : `${c.a} ${c.b}`; }
+  function sessionCSV(p, s) {
+    const zone = p.bases[0] ? GEO.utmZone(p.bases[0].lat, p.bases[0].lon) : undefined;
+    const L = [];
+    const m = (k, v) => L.push('# ' + k + ',' + csvq(v));
+    m('GEOGtopo session file', fileBase(p, s)); m('Project', p.title); m('User ID', p.user); m('Field area', p.area);
+    m('Project created', p.created); m('Session', pad(s.num)); m('Session started', s.started); m('Session finished', s.finished || '');
+    m('Heights', p.hdatum); m('Magnetic declination (deg E+)', p.decl || 0); m('GPS accuracy (m)', p.sigGps); m('Clinometer accuracy (deg)', p.sigClino);
+    m('Eye height of user (m)', p.eye);
+    m('Height method', 'H = H_base + sighted height - eye height - d*tan(clino) - 0.0683*(d/1000)^2 (curvature and refraction); d = WGS84 ellipsoid distance');
+    L.push('');
+    L.push('BASE POINTS');
+    L.push(['base', 'input_format', 'input_coordinates', 'lat_wgs84', 'lon_wgs84', 'utm_zone', 'utm_easting', 'utm_northing', 'known_height_m', 'description'].join(','));
+    p.bases.forEach(b => { const u = GEO.utm(b.lat, b.lon, zone); L.push([b.label, GEO.fmt(b.fmt).name, inputText(b), b.lat.toFixed(7), b.lon.toFixed(7), u.zone + (u.south ? 'S' : 'N'), u.E.toFixed(2), u.N.toFixed(2), b.H, b.note || ''].map(csvq).join(',')); });
+    L.push('');
+    L.push('SURVEY POINTS');
+    const maxO = Math.max(1, ...s.points.map(q => q.obs.length));
+    const head = ['point_id', 'point_no', 'time', 'input_format', 'input_coordinates', 'lat_wgs84', 'lon_wgs84', `utm_zone`, 'utm_easting', 'utm_northing', 'height_m', 'height_sd_m', 'n_bases_used', 'height_spread_m', 'compass_fix_offset_m', 'comments'];
+    for (let k = 1; k <= maxO; k++) head.push(...['base', 'base_height_m', 'compass_heading_deg', 'clino_deg', 'eye_height_m', 'sighted_height_m', 'distance_m', 'true_bearing_deg', 'expected_compass_deg', 'heading_diff_deg', 'height_m', 'height_sd_m'].map(h => `obs${k}_${h}`));
+    L.push(head.join(','));
+    s.points.forEach(q => {
+      const c = pointCalc(p, q), u = c.g ? GEO.utm(c.g.lat, c.g.lon, zone) : null;
+      const row = [q.id, q.n, q.time, GEO.fmt(q.c.fmt).name, inputText(q.c), c.g ? c.g.lat.toFixed(7) : '', c.g ? c.g.lon.toFixed(7) : '', u ? u.zone + (u.south ? 'S' : 'N') : '', u ? u.E.toFixed(2) : '', u ? u.N.toFixed(2) : '',
+        fnum(c.H, 3), fnum(c.sig, 3), c.n || 0, fnum(c.spread, 3), c.fix ? fnum(c.fix.off, 1) : '', q.note];
+      for (let k = 0; k < maxO; k++) {
+        const o = q.obs[k], r = c.obs && c.obs[k];
+        if (!o) { row.push(...Array(12).fill('')); continue; }
+        const bb = p.bases.find(x => x.label === o.base);
+        row.push(o.base, bb ? bb.H : '', o.brg, o.clino, o.eye, o.tgt, r ? fnum(r.d, 2) : '', r ? fnum(r.trueBrg, 2) : '', r ? fnum(r.expMag, 2) : '', r && r.brgDiff != null ? fnum(r.brgDiff, 2) : '', r ? fnum(r.H, 3) : '', r ? fnum(r.sig, 3) : '');
+      }
+      L.push(row.map(csvq).join(','));
+    });
+    return L.join('\r\n') + '\r\n';
+  }
+  function sessionJSON(p, s) {
+    const pc = JSON.parse(JSON.stringify(p)); pc.sessions = [s];
+    s.points.forEach((q, i) => { const c = pointCalc(p, q); pc.sessions[0].points[i] = Object.assign({}, q, { result: { lat: c.g && c.g.lat, lon: c.g && c.g.lon, height_m: c.H, height_sd_m: c.sig, per_base: c.obs } }); });
+    return JSON.stringify({ app: 'GEOGtopo', version: 1, exported: isoLocal(new Date()), project: pc }, null, 1);
+  }
+  let DL = null; // artifact viewer's downloads capability, when this page runs inside claude.ai
+  try { if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { DL = d; }).catch(() => {}); } catch (e) { }
+  async function download(name, mime, text) {
+    const A = window.GEOGtopoAndroid;
+    if (A && A.saveFile) return A.saveFile(name, mime, text);
+    if (DL) {
+      try { await DL.save({ filename: name, data: text }); return 'Saved ' + name + '.'; }
+      catch (e) { return e && e.code === 'declined' ? 'Download cancelled.' : 'This view could not save the file (' + ((e && e.code) || 'error') + '). Use Copy CSV instead.'; }
+    }
+    try {
+      const url = URL.createObjectURL(new Blob([text], { type: mime })), a = document.createElement('a');
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+      return 'Downloading ' + name + '. If nothing appears, use Copy CSV instead.';
+    } catch (e) { return 'This browser blocked the download. Use Copy CSV instead.'; }
+  }
+
+  // ---------- page bindings ----------
+  const num = v => v === '' || v == null ? '' : v;
+  const settingsBind = p => ['decl', 'sigGps', 'sigClino', 'eye', 'tgt'].forEach(k => { const e = $('#' + k); if (e) e.addEventListener('input', () => { p[k] = e.value.trim(); save(); }); });
+  const bind = {
+    home() {
+      $('#newp').onclick = () => { const p = newProject(); p.bases.push({ label: 'A', fmt: p.fmt, a: '', b: '', zone: '', hemi: 'N', H: '', note: '' }); S.projects.push(p); go('setup', { pid: p.id }); };
+      document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const p = S.projects.find(x => x.id === b.dataset.open); go(p.draft ? 'setup' : 'project', { pid: p.id }); });
+      $('#bk').onclick = async () => toast(await download(`GEOGtopo_backup_${ymd(new Date())}.json`, 'application/json', JSON.stringify({ app: 'GEOGtopo', backup: 1, projects: S.projects })));
+      $('#rs').onchange = async e => {
+        const f = e.target.files[0]; if (!f) return;
+        try {
+          const j = JSON.parse(await f.text()); const list = j.projects || (j.project ? [j.project] : []);
+          if (!list.length) throw 0;
+          let added = 0; list.forEach(p => { if (!p.id || !Array.isArray(p.bases) || !Array.isArray(p.sessions)) return; if (S.projects.some(x => x.id === p.id)) return; S.projects.push(p); added++; });
+          save(); render(); toast(`Restored ${added} project${added === 1 ? '' : 's'}${added < list.length ? ' (projects already on this device were kept as they are)' : ''}.`);
+        } catch (x) { toast('That file is not a GEOGtopo backup.'); }
+      };
+    },
+    setup() {
+      const p = proj(), locked = p.sessions.length > 0;
+      ['title', 'user', 'area', 'hdatum'].forEach(k => $('#' + k).addEventListener('input', e => { p[k] = e.target.value; save(); }));
+      settingsBind(p);
+      p.bases.forEach((b, i) => {
+        if (locked) document.querySelectorAll(`.base[data-i="${i}"] input, .base[data-i="${i}"] select`).forEach(x => x.disabled = true);
+        bindCoord('b' + i, b, fmtChanged => { if (fmtChanged) { b.a = b.b = ''; save(); render(); } else save(); });
+        $(`#b${i}H`).addEventListener('input', e => { b.H = e.target.value.trim(); save(); });
+        $(`#b${i}note`).addEventListener('input', e => { b.note = e.target.value; save(); });
+      });
+      document.querySelectorAll('[data-rm]').forEach(x => x.onclick = async () => {
+        if (!await ask(`Remove base point ${p.bases[+x.dataset.rm].label}? Later bases will be relabelled.`, 'Remove')) return;
+        p.bases.splice(+x.dataset.rm, 1); p.bases.forEach((b, i) => b.label = baseLabel(i)); save(); render();
+      });
+      const ab = $('#addb'); if (ab) ab.onclick = () => { const last = p.bases[p.bases.length - 1]; p.bases.push({ label: baseLabel(p.bases.length), fmt: last ? last.fmt : p.fmt, a: '', b: '', zone: last ? last.zone : '', hemi: last ? last.hemi : 'N', H: '', note: '' }); save(); render(); setTimeout(() => { const s = document.querySelector('.base:last-of-type'); s && s.scrollIntoView({ behavior: 'smooth' }); }, 50); };
+      $('#done').onclick = () => {
+        const errs = [];
+        if (!p.title.trim()) errs.push('Give the project a title.');
+        if (!p.user.trim()) errs.push('Enter a user ID.');
+        if (String(p.eye).trim() === '' || !isFinite(+p.eye) || +p.eye < 0 || +p.eye > 3) errs.push('Enter your eye height in metres (ground to eye, e.g. 1.62).');
+        if (!p.area.trim()) errs.push('Enter the field area or name.');
+        if (!p.bases.length) errs.push('Add at least one base point.');
+        p.bases.forEach(b => {
+          const r = tryConv(b); if (!r.ok) errs.push(`Base ${b.label}: ${r.msg}.`); else { b.lat = r.g.lat; b.lon = r.g.lon; b.prec = r.g.prec; }
+          if (b.H === '' || !isFinite(+b.H)) errs.push(`Base ${b.label}: enter its known height in metres.`);
+        });
+        if (p.title.trim() && S.projects.some(x => x !== p && x.title.trim().toLowerCase() === p.title.trim().toLowerCase())) errs.push('Another project already has this title; file names would clash.');
+        if (errs.length) { $('#serr').innerHTML = errs.map(esc).join('<br>'); return; }
+        p.fmt = p.bases[p.bases.length - 1].fmt; p.lastPtFmt = p.lastPtFmt || p.bases[0].fmt;
+        delete p.draft; save(); go('project');
+      };
+    },
+    project() {
+      const p = proj();
+      settingsBind(p);
+      const st = $('#startS'); if (st) st.onclick = () => {
+        const now = new Date(), date = ymd(now), num = p.sessions.filter(s => s.date === date).length + 1;
+        const s = { date, num, started: isoLocal(now), finished: null, points: [] };
+        p.sessions.push(s); const sidx = p.sessions.length - 1;
+        addPoint(p, s); go('point', { sidx, pidx: 0 });
+      };
+      document.querySelectorAll('[data-cont]').forEach(b => b.onclick = () => { const s = p.sessions[+b.dataset.cont]; go('point', { sidx: +b.dataset.cont, pidx: s.points.length - 1 }); });
+      document.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => go('done', { sidx: +b.dataset.dl }));
+      const ed = $('#editp'); if (ed) ed.onclick = () => go('setup');
+      $('#delp').onclick = async () => { if (!await ask(`Delete “${p.title}” and all its sessions from this device? This cannot be undone.`, 'Delete')) return; S.projects = S.projects.filter(x => x !== p); go('home'); };
+    },
+    point() {
+      const p = proj(), s = sess(), pt = s.points[S.view.pidx];
+      const refresh = () => { // update results without re-rendering inputs (keeps keyboard focus)
+        const calc = pointCalc(p, pt), tmp = document.createElement('div');
+        tmp.innerHTML = pagePoint();
+        $('#sumWrap').innerHTML = tmp.querySelector('#sumWrap').innerHTML;
+        document.querySelectorAll('#obsWrap .obs').forEach((el, i) => { const n = tmp.querySelectorAll('#obsWrap .obs')[i]; ['.res', '.err', 'details summary'].forEach(q => { const a = el.querySelector(q), b = n.querySelector(q); if (a && b) a.innerHTML = b.innerHTML; else if (!a && b) el.appendChild(b.cloneNode(true)); else if (a && !b) a.remove(); }); });
+        return calc;
+      };
+      bindCoord('pc', pt.c, fmtChanged => { if (fmtChanged) { pt.c.a = pt.c.b = ''; p.lastPtFmt = pt.c.fmt; save(); render(); } else { save(); refresh(); } });
+      document.querySelectorAll('#obsWrap .obs').forEach(el => {
+        const o = pt.obs[+el.dataset.o];
+        el.querySelectorAll('[data-ok]').forEach(inp => inp.addEventListener(inp.tagName === 'SELECT' ? 'change' : 'input', () => {
+          const k = inp.dataset.ok; o[k] = inp.value.trim();
+          if (k === 'tgt') { p.tgt = o.tgt; }
+          save(); if (k === 'base') render(); else refresh();
+        }));
+      });
+      document.querySelectorAll('[data-rmo]').forEach(b => b.onclick = () => { pt.obs.splice(+b.dataset.rmo, 1); save(); render(); });
+      const ao = $('#addo'); if (ao) ao.onclick = () => { const used = new Set(pt.obs.map(o => o.base)); const b = p.bases.find(x => !used.has(x.label)); pt.obs.push(newObs(p, b.label)); save(); render(); setTimeout(() => { const l = document.querySelector('.obs:last-of-type'); l && l.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 50); };
+      $('#note').addEventListener('input', e => { pt.note = e.target.value; save(); });
+      document.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => go('point', { pidx: +b.dataset.pt }));
+      const check = () => {
+        const errs = [], r = tryConv(pt.c);
+        if (!r.ok) errs.push('Position: ' + r.msg + '.');
+        pt.obs.forEach(o => {
+          if (o.brg !== '' && (!isFinite(+o.brg) || +o.brg > 360 || +o.brg < 0)) errs.push(`Sight to ${o.base}: compass heading must be 0 to 360°.`);
+          if (o.clino !== '' && (!isFinite(+o.clino) || Math.abs(+o.clino) > 90)) errs.push(`Sight to ${o.base}: clinometer angle must be between -90° and +90°.`);
+        });
+        return errs;
+      };
+      const leave = async () => {
+        const errs = check();
+        if (errs.length) { $('#perr').innerHTML = errs.map(esc).join('<br>'); return false; }
+        const missing = pt.obs.filter(o => o.brg === '' || o.clino === '');
+        if (missing.length && !await ask('Some sights have no compass heading or clinometer angle. Keep this point as it is?', 'Keep it', 'Go back')) return false;
+        return true;
+      };
+      $('#next').onclick = async () => {
+        if (!await leave()) return;
+        if (S.view.pidx < s.points.length - 1) { go('point', { pidx: s.points.length - 1 }); return; }
+        addPoint(p, s); go('point', { pidx: s.points.length - 1 });
+      };
+      $('#fin').onclick = async () => {
+        const last = s.points[s.points.length - 1], blank = last && !last.c.a && !last.c.b && last.obs.every(o => o.brg === '' && o.clino === '') && !last.note;
+        if (pt === last && blank && s.points.length > 1) { s.points.pop(); }
+        else if (!await leave()) return;
+        if (!await ask(`Finish session ${pad(s.num)} with ${s.points.length} point${s.points.length === 1 ? '' : 's'}? You can still download its files later.`, 'Finish')) return;
+        s.finished = isoLocal(new Date()); save(); go('done');
+      };
+    },
+    done() {
+      const p = proj(), s = sess(), name = fileBase(p, s);
+      $('#dlcsv').onclick = async () => { $('#dlmsg').textContent = await download(name + '.csv', 'text/csv', sessionCSV(p, s)); };
+      $('#dljson').onclick = async () => { $('#dlmsg').textContent = await download(name + '.json', 'application/json', sessionJSON(p, s)); };
+      $('#cpcsv').onclick = async () => { try { await navigator.clipboard.writeText(sessionCSV(p, s)); $('#dlmsg').textContent = 'CSV copied. Paste it into a text file or spreadsheet.'; } catch (e) { $('#dlmsg').textContent = 'Copy was blocked by this browser.'; } };
+    },
+  };
+  function newObs(p, base) { return { base, brg: '', clino: '', eye: String(p.eye ?? ''), tgt: String(p.tgt ?? '') }; }
+  function addPoint(p, s) {
+    const now = new Date(), n = s.points.length + 1, prev = s.points[s.points.length - 1];
+    const c = prev ? { fmt: prev.c.fmt, a: '', b: '', zone: prev.c.zone, hemi: prev.c.hemi } : { fmt: p.lastPtFmt || p.bases[0].fmt, a: '', b: '', zone: p.bases[0].zone || '', hemi: p.bases[0].hemi || 'N' };
+    const obs = prev ? prev.obs.map(o => newObs(p, o.base)) : [newObs(p, p.bases[0].label)];
+    s.points.push({ id: `${s.date}_${safe(p.title)}_${pad(s.num)}_${pad(n)}`, n, time: isoLocal(now), c, obs, note: '' });
+    save();
+  }
+
+  // Android back button: go up one level inside the app
+  window.appBack = () => {
+    const v = S.view;
+    if (!$('#dlg').hidden) { $('#dlg').hidden = true; return '1'; }
+    if (v.page === 'point' || v.page === 'done') { go('project'); return '1'; }
+    if (v.page === 'project' || v.page === 'setup') { go('home'); return '1'; }
+    return '0';
+  };
+  document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
+  render();
+  window.GEOGtopo = { S, sessionCSV, pointCalc };
+})();
+
+</script>
+</body>
+</html>
